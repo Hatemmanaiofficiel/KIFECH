@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>KIFECH Icon Creator</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+        .icon { margin: 20px; display: inline-block; }
+        canvas { border: 1px solid #ccc; }
+        button { background: #ff6b47; color: white; border: none; padding: 10px 20px; margin: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>🎯 KIFECH Icon Creator</h1>
+    <p>Click each button to download the KIFECH icon in the correct size for Android</p>
+    
+    <div class="icon">
+        <h3>48x48 (mdpi)</h3>
+        <canvas id="icon48" width="48" height="48"></canvas><br>
+        <button onclick="downloadIcon(48)">Download 48x48</button>
+    </div>
+    
+    <div class="icon">
+        <h3>72x72 (hdpi)</h3>
+        <canvas id="icon72" width="72" height="72"></canvas><br>
+        <button onclick="downloadIcon(72)">Download 72x72</button>
+    </div>
+    
+    <div class="icon">
+        <h3>96x96 (xhdpi)</h3>
+        <canvas id="icon96" width="96" height="96"></canvas><br>
+        <button onclick="downloadIcon(96)">Download 96x96</button>
+    </div>
+    
+    <div class="icon">
+        <h3>144x144 (xxhdpi)</h3>
+        <canvas id="icon144" width="144" height="144"></canvas><br>
+        <button onclick="downloadIcon(144)">Download 144x144</button>
+    </div>
+    
+    <div class="icon">
+        <h3>192x192 (xxxhdpi)</h3>
+        <canvas id="icon192" width="192" height="192"></canvas><br>
+        <button onclick="downloadIcon(192)">Download 192x192</button>
+    </div>
+
+    <script>
+        function drawKifechIcon(canvas, size) {
+            const ctx = canvas.getContext('2d');
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, size, size);
+            
+            // Orange gradient background
+            const gradient = ctx.createLinearGradient(0, 0, size, size);
+            gradient.addColorStop(0, '#ff6b47');
+            gradient.addColorStop(1, '#ff4757');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, size, size);
+            
+            // Yellow rounded rectangle
+            ctx.fillStyle = '#ffdd59';
+            const yellowSize = size * 0.65;
+            const yellowX = (size - yellowSize) / 2;
+            const yellowY = (size - yellowSize) / 2;
+            const cornerRadius = size * 0.156;
+            
+            ctx.beginPath();
+            ctx.roundRect(yellowX, yellowY, yellowSize, yellowSize, cornerRadius);
+            ctx.fill();
+            
+            // Black K letter
+            ctx.fillStyle = '#2f3542';
+            const kX = size / 2;
+            const kY = size / 2;
+            const kScale = size / 512;
+            
+            ctx.save();
+            ctx.translate(kX, kY);
+            ctx.scale(kScale, kScale);
+            
+            // Draw K letter path
+            ctx.beginPath();
+            ctx.moveTo(-60, -100);
+            ctx.lineTo(-60, 100);
+            ctx.lineTo(-20, 100);
+            ctx.lineTo(-20, 20);
+            ctx.lineTo(20, 100);
+            ctx.lineTo(70, 100);
+            ctx.lineTo(20, 20);
+            ctx.lineTo(65, -100);
+            ctx.lineTo(15, -100);
+            ctx.lineTo(-20, -20);
+            ctx.lineTo(-20, -100);
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.restore();
+        }
+        
+        function downloadIcon(size) {
+            const canvas = document.getElementById(`icon${size}`);
+            const link = document.createElement('a');
+            link.download = `ic_launcher_${size}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+        
+        // Draw all icons
+        [48, 72, 96, 144, 192].forEach(size => {
+            const canvas = document.getElementById(`icon${size}`);
+            drawKifechIcon(canvas, size);
+        });
+    </script>
+</body>
+</html>

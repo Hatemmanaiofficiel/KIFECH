@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Translation Debug Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; border-radius: 5px; }
+        .result { background: #f0f0f0; padding: 10px; margin: 10px 0; border-radius: 3px; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        .language-btn { background: #007bff; color: white; border: none; border-radius: 3px; }
+        .language-btn:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Translation Debug Test</h1>
+    
+    <div class="test-section">
+        <h2>Current Language in localStorage:</h2>
+        <div id="currentLanguage" class="result">Loading...</div>
+        <button onclick="checkLanguage()">Check Language</button>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Edge Function Response:</h2>
+        <button class="language-btn" onclick="testEdgeFunction('en')">Test English</button>
+        <button class="language-btn" onclick="testEdgeFunction('fr')">Test French</button>
+        <button class="language-btn" onclick="testEdgeFunction('tn')">Test Arabic</button>
+        <div id="edgeFunctionResult" class="result">Click a button to test...</div>
+    </div>
+
+    <div class="test-section">
+        <h2>Set Language:</h2>
+        <button class="language-btn" onclick="setLanguage('en')">Set English</button>
+        <button class="language-btn" onclick="setLanguage('fr')">Set French</button>
+        <button class="language-btn" onclick="setLanguage('tn')">Set Arabic</button>
+    </div>
+
+    <script>
+        function checkLanguage() {
+            const language = localStorage.getItem('kifech-language') || 'en';
+            document.getElementById('currentLanguage').innerHTML = `
+                <strong>Language:</strong> ${language}<br>
+                <strong>Full localStorage:</strong> ${JSON.stringify(localStorage, null, 2)}
+            `;
+        }
+
+        function setLanguage(lang) {
+            localStorage.setItem('kifech-language', lang);
+            checkLanguage();
+        }
+
+        async function testEdgeFunction(language) {
+            const resultDiv = document.getElementById('edgeFunctionResult');
+            resultDiv.innerHTML = 'Testing...';
+            
+            try {
+                // Test without authentication first
+                const response = await fetch('https://ybptijuvailsfwoeqbqt.supabase.co/functions/v1/generate-personalized-tips', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        language: language
+                    })
+                });
+                
+                const data = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <strong>Status:</strong> ${response.status}<br>
+                    <strong>Language Requested:</strong> ${language}<br>
+                    <strong>Response:</strong><br>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <strong>Error:</strong><br>
+                    <pre>${error.message}</pre>
+                `;
+            }
+        }
+
+        // Check language on load
+        checkLanguage();
+    </script>
+</body>
+</html>

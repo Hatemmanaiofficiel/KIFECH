@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Transfer Debug Tool</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        button { padding: 10px 20px; margin: 10px; background: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:hover { background: #45a049; }
+        .output { background: #f1f1f1; padding: 15px; margin: 10px 0; border-radius: 5px; white-space: pre-wrap; font-family: monospace; }
+        input, select { padding: 8px; margin: 5px; width: 200px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Transfer Debug Tool</h1>
+        <p>This tool will help diagnose transfer issues in your app.</p>
+        
+        <div>
+            <h3>Test Transfer</h3>
+            <input type="number" id="amount" placeholder="Amount (e.g., 10.50)" value="10.50">
+            <select id="goalSelect">
+                <option value="">Loading goals...</option>
+            </select>
+            <br>
+            <button onclick="runFullTest()">🚀 Run Full Transfer Test</button>
+            <button onclick="clearOutput()">🧹 Clear Output</button>
+        </div>
+        
+        <div class="output" id="output">Click "Run Full Transfer Test" to start debugging...</div>
+    </div>
+
+    <script>
+        const supabase = window.supabase.createClient(
+            'https://ybptijuvailsfwoeqbqt.supabase.co',
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlicHRpanV2YWlsc2Z3b2VxYnF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM2OTY5ODEsImV4cCI6MjA2OTI3Mjk4MX0.G4BxZBO3dqxMwOCr1kUFAZgoxDBdR9zdp-vehLvfli4'
+        );
+
+        function log(message, type = 'info') {
+            const output = document.getElementById('output');
+            const timestamp = new Date().toISOString().substring(11, 23);
+            const icon = type === 'error' ? '❌' : type === 'success' ? '✅' : type === 'warning' ? '⚠️' : 'ℹ️';
+            output.textContent += `${timestamp} ${icon} ${message}\n`;
+            console.log(message);
+        }
+
+        function clearOutput() {
+            document.getElementById('output').textContent = '';
+        }
+
+        async function loadGoals() {
+            try {
+                const { data: { user }, error: authError } = await supabase.auth.getUser();
+                if (authError || !user) {
+                    log('Not authenticated - please login in the main app first', 'error');
+                    return;
+                }
+
+                const { data: goals, error: goalsError } = await supabase
+                    .from('savings_goals')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .eq('is_active', true);
+
+                const select = document.getElementById('goalSelect');
+                select.innerHTML = '';
+                
+                if (goalsError || !goals || goals.length === 0) {
+                    select.innerHTML = '<option value="">No savings goals found</option>';
+                    log('No savings goals found. Create one in the Savings section first.', 'warning');
+                    return;
+                }
+
+                goals.forEach(goal => {
+                    const option = document.createElement('option');
+                    option.value = goal.id;
+                    option.textContent = `${goal.goal_description} ($${goal.current_amount}/$${goal.target_amount})`;
+                    select.appendChild(option);
+                });
+
+                log(`Loaded ${goals.length} savings goals`, 'success');
+            } catch (error) {
+                log(`Error loading goals: ${error.message}`, 'error');
+            }
+        }
+
+        async function runFullTest() {
+            clearOutput();
+            log('🚀 Starting comprehensive transfer test...');
+            
+            try {
+                // Step 1: Check authentication
+                log('Step 1: Checking authentication...');
+                const { data: { user }, error: authError } = await supabase.auth.getUser();
+                
+                if (authError) {
+                    log(`Auth error: ${authError.message}`, 'error');
+                    log('SOLUTION: Please log into the main app first', 'warning');
+                    return;
+                }
+                
+                if (!user) {
+                    log('No user session found', 'error');
+                    log('SOLUTION: Please log into the main app first', 'warning');
+                    return;
+                }
+                
+                log(`User authenticated: ${user.id}`, 'success');
+                
+                // Step 2: Check savings goals
+                log('Step 2: Checking savings goals...');
+                const { data: goals, error: goalsError } = await supabase
+                    .from('savings_goals')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .eq('is_active', true);
+                
+                if (goalsError) {
+                    log(`Goals error: ${goalsError.message}`, 'error');
+                    return;
+                }
+                
+                if (!goals || goals.length === 0) {
+                    log('No savings goals found', 'error');
+                    log('SOLUTION: Go to Savings section and create a savings goal first', 'warning');
+                    return;
+                }
+                
+                log(`Found ${goals.length} savings goals`, 'success');
+                
+                // Step 3: Validate input
+                const amount = document.getElementById('amount').value;
+                const goalId = document.getElementById('goalSelect').value;
+                
+                if (!amount || parseFloat(amount) <= 0) {
+                    log('Invalid amount entered', 'error');
+                    log('SOLUTION: Enter a valid amount greater than 0', 'warning');
+                    return;
+                }
+                
+                if (!goalId) {
+                    log('No savings goal selected', 'error');
+                    log('SOLUTION: Select a savings goal from the dropdown', 'warning');
+                    return;
+                }
+                
+                log(`Amount: $${amount}, Goal: ${goalId}`, 'success');
+                
+                // Step 4: Test function call
+                log('Step 3: Testing function call...');
+                
+                const transferData = {
+                    amount: parseFloat(amount),
+                    transfer_type: 'manual',
+                    to_savings_goal_id: goalId,
+                    auto_save_enabled: false
+                };
+                
+                log(`Sending data: ${JSON.stringify(transferData, null, 2)}`);
+                
+                const startTime = performance.now();
+                const { data, error } = await supabase.functions.invoke('process-transfer', {
+                    body: transferData
+                });
+                const endTime = performance.now();
+                
+                log(`Function call took: ${Math.round(endTime - startTime)}ms`);
+                
+                if (error) {
+                    log(`Function error: ${error.message}`, 'error');
+                    log(`Error details: ${JSON.stringify(error, null, 2)}`);
+                    
+                    if (error.message.includes('Failed to fetch')) {
+                        log('SOLUTION: Network/connection issue. Check your internet connection.', 'warning');
+                    } else if (error.message.includes('JWT')) {
+                        log('SOLUTION: Authentication token issue. Try logging out and back in.', 'warning');
+                    }
+                    return;
+                }
+                
+                log(`Response: ${JSON.stringify(data, null, 2)}`);
+                
+                if (data?.success) {
+                    log(`🎉 SUCCESS! Transfer completed. Points earned: ${data.points_earned}`, 'success');
+                    log('The transfer should now work in your main app!', 'success');
+                } else {
+                    log(`Transfer failed: ${data?.error || 'Unknown error'}`, 'error');
+                    if (data?.error) {
+                        log(`SOLUTION: ${data.error}`, 'warning');
+                    }
+                }
+                
+            } catch (error) {
+                log(`Unexpected error: ${error.message}`, 'error');
+                log(`Error stack: ${error.stack}`);
+            }
+            
+            log('🔍 Test completed');
+        }
+
+        // Load goals on page load
+        window.onload = loadGoals;
+    </script>
+</body>
+</html>

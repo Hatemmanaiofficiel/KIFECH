@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Suggestions Test</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .test-section {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success {
+            color: #28a745;
+            background-color: #d4edda;
+        }
+        .error {
+            color: #dc3545;
+            background-color: #f8d7da;
+        }
+        .warning {
+            color: #856404;
+            background-color: #fff3cd;
+        }
+        .info {
+            color: #0c5460;
+            background-color: #d1ecf1;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+        }
+        .suggestion-item {
+            border: 1px solid #ddd;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+        .suggestion-completed {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 Daily Suggestions Test Suite</h1>
+        <p>This tool tests the daily suggestions functionality including generation and completion.</p>
+        
+        <div class="test-section">
+            <h3>🔐 Authentication</h3>
+            <button id="loginBtn">Login with Email/Password</button>
+            <div id="authResult" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📊 User Data</h3>
+            <button id="loadUserDataBtn" disabled>Load User Profile & Data</button>
+            <div id="userDataResult" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>💡 Generate Suggestions</h3>
+            <button id="generateSuggestionsBtn" disabled>Generate Daily Suggestions</button>
+            <button id="loadSuggestionsBtn" disabled>Load Existing Suggestions</button>
+            <div id="suggestionsResult" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>✅ Complete Suggestions</h3>
+            <div id="suggestionsList"></div>
+            <div id="completionResult" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🐞 Debug Log</h3>
+            <div id="debugLog" class="result info"></div>
+        </div>
+    </div>
+
+    <script>
+        // Supabase configuration
+        const supabaseUrl = 'https://ybptijuvailsfwoeqbqt.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlicHRpanV2YWlsc2Z3b2VxYnF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQ1MzQ3OTcsImV4cCI6MjA1MDExMDc5N30.CjUFnQnQrhIg_Suw8Eq4pHGhW2mWFevxhQj3Ju5n_88';
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+        
+        let currentUser = null;
+        let userSavingsGoals = [];
+        let userCreditCards = [];
+        let currentSuggestions = [];
+        
+        // Debug logger
+        function debugLog(message) {
+            const debugDiv = document.getElementById('debugLog');
+            const timestamp = new Date().toLocaleTimeString();
+            debugDiv.textContent += `[${timestamp}] ${message}\n`;
+            console.log(message);
+        }
+        
+        // Authentication
+        document.getElementById('loginBtn').addEventListener('click', async () => {
+            const email = prompt('Enter email:') || 'testuser@example.com';
+            const password = prompt('Enter password:') || 'testpassword123';
+            
+            try {
+                debugLog('🔐 Attempting to sign in...');
+                const { data, error } = await supabase.auth.signInWithPassword({
+                    email: email,
+                    password: password
+                });
+                
+                if (error) throw error;
+                
+                currentUser = data.user;
+                document.getElementById('authResult').className = 'result success';
+                document.getElementById('authResult').textContent = `✅ Logged in as: ${currentUser.email}\nUser ID: ${currentUser.id}`;
+                
+                // Enable other buttons
+                document.getElementById('loadUserDataBtn').disabled = false;
+                document.getElementById('generateSuggestionsBtn').disabled = false;
+                document.getElementById('loadSuggestionsBtn').disabled = false;
+                
+                debugLog(`✅ Authentication successful for user: ${currentUser.email}`);
+                
+            } catch (error) {
+                document.getElementById('authResult').className = 'result error';
+                document.getElementById('authResult').textContent = `❌ Login failed: ${error.message}`;
+                debugLog(`❌ Authentication failed: ${error.message}`);
+            }
+        });
+        
+        // Load user data
+        document.getElementById('loadUserDataBtn').addEventListener('click', async () => {
+            if (!currentUser) {
+                document.getElementById('userDataResult').className = 'result error';
+                document.getElementById('userDataResult').textContent = '❌ Please login first';
+                return;
+            }
+            
+            try {
+                debugLog('📊 Loading user data...');
+                
+                // Load savings goals
+                const { data: goals, error: goalsError } = await supabase
+                    .from('savings_goals')
+                    .select('*')
+                    .eq('user_id', currentUser.id)
+                    .eq('is_active', true);
+                
+                if (goalsError) throw goalsError;
+                userSavingsGoals = goals || [];
+                
+                // Load credit cards
+                const { data: cards, error: cardsError } = await supabase
+                    .from('credit_cards')
+                    .select('*')
+                    .eq('user_id', currentUser.id);
+                
+                if (cardsError) throw cardsError;
+                userCreditCards = cards || [];
+                
+                // Load achievements
+                const { data: achievements, error: achievementsError } = await supabase
+                    .from('achievements')
+                    .select('*')
+                    .eq('user_id', currentUser.id)
+                    .single();
+                
+                let achievementsInfo = 'No achievements found';
+                if (!achievementsError && achievements) {
+                    achievementsInfo = `Points: ${achievements.total_points}, Savings: $${achievements.total_savings}`;
+                }
+                
+                const resultText = `✅ User Data Loaded:
+📊 Savings Goals: ${userSavingsGoals.length} active goals
+💳 Credit Cards: ${userCreditCards.length} cards
+🏆 Achievements: ${achievementsInfo}
+
+Goals Details:
+${userSavingsGoals.map(goal => `• ${goal.goal_description}: $${goal.current_amount}/$${goal.target_amount}`).join('\n')}
+
+Cards Details:
+${userCreditCards.map(card => `• ${card.card_type} ending in ${card.card_number.slice(-4)}`).join('\n')}`;
+                
+                document.getElementById('userDataResult').className = 'result success';
+                document.getElementById('userDataResult').textContent = resultText;
+                
+                debugLog(`✅ Loaded ${userSavingsGoals.length} savings goals and ${userCreditCards.length} credit cards`);
+                
+            } catch (error) {
+                document.getElementById('userDataResult').className = 'result error';
+                document.getElementById('userDataResult').textContent = `❌ Error loading user data: ${error.message}`;
+                debugLog(`❌ Error loading user data: ${error.message}`);
+            }
+        });
+        
+        // Generate suggestions
+        document.getElementById('generateSuggestionsBtn').addEventListener('click', async () => {
+            if (!currentUser) {
+                document.getElementById('suggestionsResult').className = 'result error';
+                document.getElementById('suggestionsResult').textContent = '❌ Please login first';
+                return;
+            }
+            
+            try {
+                debugLog('💡 Calling generate-suggestions function...');
+                
+                const { data, error } = await supabase.functions.invoke('generate-suggestions');
+                
+                if (error) throw error;
+                
+                if (data.success) {
+                    currentSuggestions = data.suggestions;
+                    document.getElementById('suggestionsResult').className = 'result success';
+                    document.getElementById('suggestionsResult').textContent = `✅ Generated ${data.suggestions.length} suggestions:\n\n${data.message}`;
+                    
+                    displaySuggestions();
+                    debugLog(`✅ Successfully generated ${data.suggestions.length} suggestions`);
+                } else {
+                    throw new Error(data.error || 'Unknown error');
+                }
+                
+            } catch (error) {
+                document.getElementById('suggestionsResult').className = 'result error';
+                document.getElementById('suggestionsResult').textContent = `❌ Error generating suggestions: ${error.message}`;
+                debugLog(`❌ Error generating suggestions: ${error.message}`);
+            }
+        });
+        
+        // Load existing suggestions
+        document.getElementById('loadSuggestionsBtn').addEventListener('click', async () => {
+            if (!currentUser) {
+                document.getElementById('suggestionsResult').className = 'result error';
+                document.getElementById('suggestionsResult').textContent = '❌ Please login first';
+                return;
+            }
+            
+            try {
+                debugLog('📋 Loading existing suggestions...');
+                
+                const today = new Date().toISOString().split('T')[0];
+                const { data, error } = await supabase
+                    .from('daily_suggestions')
+                    .select('*')
+                    .eq('user_id', currentUser.id)
+                    .eq('date_created', today);
+                
+                if (error) throw error;
+                
+                currentSuggestions = data || [];
+                document.getElementById('suggestionsResult').className = 'result info';
+                document.getElementById('suggestionsResult').textContent = `📋 Found ${currentSuggestions.length} suggestions for today`;
+                
+                displaySuggestions();
+                debugLog(`📋 Loaded ${currentSuggestions.length} existing suggestions`);
+                
+            } catch (error) {
+                document.getElementById('suggestionsResult').className = 'result error';
+                document.getElementById('suggestionsResult').textContent = `❌ Error loading suggestions: ${error.message}`;
+                debugLog(`❌ Error loading suggestions: ${error.message}`);
+            }
+        });
+        
+        // Display suggestions
+        function displaySuggestions() {
+            const suggestionsList = document.getElementById('suggestionsList');
+            
+            if (currentSuggestions.length === 0) {
+                suggestionsList.innerHTML = '<p>No suggestions to display</p>';
+                return;
+            }
+            
+            suggestionsList.innerHTML = currentSuggestions.map(suggestion => `
+                <div class="suggestion-item ${suggestion.is_completed ? 'suggestion-completed' : ''}">
+                    <h4>${suggestion.suggestion_type.toUpperCase()} - $${suggestion.suggested_amount}</h4>
+                    <p>${suggestion.suggestion_text}</p>
+                    <p><strong>Points Reward:</strong> ${suggestion.points_reward}</p>
+                    <p><strong>Status:</strong> ${suggestion.is_completed ? '✅ Completed' : '⏳ Pending'}</p>
+                    ${!suggestion.is_completed ? `
+                        <button onclick="completeSuggestion('${suggestion.id}')" 
+                                ${suggestion.suggestion_type === 'transfer' && userSavingsGoals.length === 0 ? 'disabled title="No savings goals available"' : ''}>
+                            Complete Suggestion
+                        </button>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+        
+        // Complete suggestion
+        window.completeSuggestion = async (suggestionId) => {
+            const suggestion = currentSuggestions.find(s => s.id === suggestionId);
+            if (!suggestion) {
+                debugLog(`❌ Suggestion not found: ${suggestionId}`);
+                return;
+            }
+            
+            try {
+                debugLog(`🔄 Completing suggestion: ${suggestion.suggestion_text}`);
+                
+                // Prepare transfer data
+                const transferData = {
+                    amount: suggestion.suggested_amount,
+                    transfer_type: 'suggestion',
+                    suggestion_id: suggestion.id,
+                    to_savings_goal_id: suggestion.suggestion_type === 'transfer' ? userSavingsGoals[0]?.id : undefined,
+                    from_credit_card_id: userCreditCards.length > 0 ? userCreditCards[0].id : undefined
+                };
+                
+                debugLog(`📤 Sending transfer data: ${JSON.stringify(transferData, null, 2)}`);
+                
+                const { data, error } = await supabase.functions.invoke('process-transfer', {
+                    body: transferData
+                });
+                
+                if (error) throw error;
+                
+                if (data.success) {
+                    // Update local suggestion
+                    suggestion.is_completed = true;
+                    
+                    document.getElementById('completionResult').className = 'result success';
+                    document.getElementById('completionResult').textContent = `✅ Suggestion completed! Earned ${data.points_earned} points.\n\nResponse: ${JSON.stringify(data, null, 2)}`;
+                    
+                    displaySuggestions();
+                    debugLog(`✅ Suggestion completed successfully. Points earned: ${data.points_earned}`);
+                } else {
+                    throw new Error(data.error || 'Unknown error');
+                }
+                
+            } catch (error) {
+                document.getElementById('completionResult').className = 'result error';
+                document.getElementById('completionResult').textContent = `❌ Error completing suggestion: ${error.message}`;
+                debugLog(`❌ Error completing suggestion: ${error.message}`);
+            }
+        };
+        
+        // Initial setup
+        debugLog('🚀 Daily Suggestions Test Suite loaded');
+    </script>
+</body>
+</html>

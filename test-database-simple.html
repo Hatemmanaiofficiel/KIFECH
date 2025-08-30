@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database Test</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <h1>Database Connection Test</h1>
+    <button onclick="testConnection()">Test Connection</button>
+    <button onclick="testTransfer()">Test Process-Transfer</button>
+    <button onclick="testDebugTransfer()">Test Debug-Transfer</button>
+    <button onclick="clearOutput()">Clear Output</button>
+    <div id="output"></div>
+
+    <script>
+        // Initialize Supabase
+        const supabaseUrl = 'https://ybptijuvailsfwoeqbqt.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlicHRpanV2YWlsc2Z3b2VxYnF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM2OTY5ODEsImV4cCI6MjA2OTI3Mjk4MX0.G4BxZBO3dqxMwOCr1kUFAZgoxDBdR9zdp-vehLvfli4';
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+        
+        function log(message) {
+            document.getElementById('output').innerHTML += '<p>' + message + '</p>';
+            console.log(message);
+        }
+        
+        async function testConnection() {
+            log('🔄 Testing database connection...');
+            document.getElementById('output').innerHTML = '';
+            
+            try {
+                // Test 1: Check auth
+                const { data: { user }, error: authError } = await supabase.auth.getUser();
+                
+                if (authError || !user) {
+                    log('❌ Not authenticated. Please log in through the main app first.');
+                    return;
+                }
+                
+                log('✅ User authenticated: ' + user.email);
+                
+                // Test 2: Check savings goals
+                const { data: goals, error: goalsError } = await supabase
+                    .from('savings_goals')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .eq('is_active', true);
+                    
+                if (goalsError) {
+                    log('❌ Error fetching savings goals: ' + JSON.stringify(goalsError));
+                    return;
+                }
+                
+                log('✅ Found ' + (goals?.length || 0) + ' savings goals');
+                
+                // Test 3: Check transfers table access
+                const { data: transfers, error: transfersError } = await supabase
+                    .from('transfers')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .limit(1);
+                    
+                if (transfersError) {
+                    log('❌ Error accessing transfers table: ' + JSON.stringify(transfersError));
+                    return;
+                }
+                
+                log('✅ Transfers table accessible, found ' + (transfers?.length || 0) + ' records');
+                
+                // Test 4: Check achievements
+                const { data: achievements, error: achievementsError } = await supabase
+                    .from('achievements')
+                    .select('*')
+                    .eq('user_id', user.id);
+                    
+                if (achievementsError) {
+                    log('❌ Error accessing achievements: ' + JSON.stringify(achievementsError));
+                } else {
+                    log('✅ Achievements accessible');
+                }
+                
+                log('🎉 All database tests passed!');
+                
+            } catch (error) {
+                log('❌ Unexpected error: ' + error.message);
+            }
+        }
+        
+        async function testTransfer() {
+            log('🔄 Testing transfer function...');
+            
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) {
+                    log('❌ Not authenticated');
+                    return;
+                }
+                
+                const { data: goals } = await supabase
+                    .from('savings_goals')
+                    .select('id')
+                    .eq('user_id', user.id)
+                    .eq('is_active', true)
+                    .limit(1);
+                    
+                if (!goals || goals.length === 0) {
+                    log('❌ No savings goals found');
+                    return;
+                }
+                
+                const transferData = {
+                    amount: 5.25,
+                    transfer_type: 'manual',
+                    to_savings_goal_id: goals[0].id,
+                    auto_save_enabled: false
+                };
+                
+                log('📤 Sending transfer data: ' + JSON.stringify(transferData, null, 2));
+                
+                const { data, error } = await supabase.functions.invoke('process-transfer', {
+                    body: transferData
+                });
+                
+                log('📥 Response data: ' + JSON.stringify(data, null, 2));
+                log('📥 Response error: ' + JSON.stringify(error, null, 2));
+                
+                if (data?.success) {
+                    log('✅ Transfer successful!');
+                } else {
+                    log('❌ Transfer failed: ' + (data?.error || error?.message || 'Unknown error'));
+                }
+                
+            } catch (error) {
+                log('❌ Transfer test error: ' + error.message);
+            }
+        }
+        
+        async function testDebugTransfer() {
+            log('🔧 Testing debug transfer function...');
+            
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) {
+                    log('❌ Not authenticated');
+                    return;
+                }
+                
+                const { data: goals } = await supabase
+                    .from('savings_goals')
+                    .select('id')
+                    .eq('user_id', user.id)
+                    .eq('is_active', true)
+                    .limit(1);
+                    
+                if (!goals || goals.length === 0) {
+                    log('❌ No savings goals found');
+                    return;
+                }
+                
+                const transferData = {
+                    amount: 7.75,
+                    transfer_type: 'manual',
+                    to_savings_goal_id: goals[0].id,
+                    auto_save_enabled: false
+                };
+                
+                log('📤 Sending debug transfer data: ' + JSON.stringify(transferData, null, 2));
+                
+                const { data, error } = await supabase.functions.invoke('debug-transfer', {
+                    body: transferData
+                });
+                
+                log('📥 Debug response data: ' + JSON.stringify(data, null, 2));
+                log('📥 Debug response error: ' + JSON.stringify(error, null, 2));
+                
+                if (data?.success) {
+                    log('✅ Debug transfer successful!');
+                } else {
+                    log('❌ Debug transfer failed: ' + (data?.error || error?.message || 'Unknown error'));
+                }
+                
+            } catch (error) {
+                log('❌ Debug transfer test error: ' + error.message);
+            }
+        }
+        
+        function clearOutput() {
+            document.getElementById('output').innerHTML = '';
+        }
+    </script>
+</body>
+</html>

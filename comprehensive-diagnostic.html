@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Comprehensive Diagnostic Tool</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        body { font-family: 'Courier New', monospace; padding: 20px; background: #1a1a1a; color: #00ff00; }
+        .test-section { margin: 20px 0; border: 1px solid #333; padding: 15px; border-radius: 8px; }
+        .success { color: #00ff00; }
+        .error { color: #ff0000; }
+        .warning { color: #ffaa00; }
+        .info { color: #0099ff; }
+        button { background: #333; color: #00ff00; border: 1px solid #555; padding: 10px 20px; margin: 5px; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #555; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        #output { white-space: pre-wrap; max-height: 500px; overflow-y: auto; border: 1px solid #333; padding: 10px; margin-top: 10px; background: #0a0a0a; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Comprehensive Diagnostic Tool</h1>
+    
+    <div class="test-section">
+        <h3>📊 Database Tests</h3>
+        <button onclick="testDatabaseConnection()">Test Database Connection</button>
+        <button onclick="testTableAccess()">Test Table Access</button>
+        <button onclick="testUserAuth()">Test User Authentication</button>
+    </div>
+    
+    <div class="test-section">
+        <h3>⚡ Function Tests</h3>
+        <button onclick="testAllFunctions()">Test All Functions</button>
+        <button onclick="testProcessTransfer()">Test Process-Transfer</button>
+        <button onclick="testDailySuggestions()">Test Daily Suggestions</button>
+        <button onclick="testDebugTransfer()">Test Debug-Transfer</button>
+    </div>
+    
+    <div class="test-section">
+        <h3>🎯 Specific Issue Tests</h3>
+        <button onclick="testDecimalTransfers()">Test Decimal Transfers</button>
+        <button onclick="testAutoSaveToggle()">Test Auto-Save Toggle</button>
+        <button onclick="testTransferHistory()">Test Transfer History</button>
+    </div>
+    
+    <div class="test-section">
+        <button onclick="runFullDiagnostic()">🚀 RUN FULL DIAGNOSTIC</button>
+        <button onclick="clearOutput()">Clear Output</button>
+    </div>
+    
+    <div id="output"></div>
+
+    <script>
+        const supabase = window.supabase.createClient(
+            'https://ybptijuvailsfwoeqbqt.supabase.co',
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlicHRpanV2YWlsc2Z3b2VxYnF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM2OTY5ODEsImV4cCI6MjA2OTI3Mjk4MX0.G4BxZBO3dqxMwOCr1kUFAZgoxDBdR9zdp-vehLvfli4'
+        );
+
+        function log(message, type = 'info') {
+            const output = document.getElementById('output');
+            const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info';
+            output.innerHTML += `<span class="${className}">[${timestamp}] ${message}</span>\n`;
+            output.scrollTop = output.scrollHeight;
+            console.log(message);
+        }
+
+        function clearOutput() {
+            document.getElementById('output').innerHTML = '';
+        }
+
+        async function testDatabaseConnection() {
+            log('🔍 Testing database connection...');
+            try {
+                const { data, error } = await supabase.from('profiles').select('count').limit(1);
+                if (error) {
+                    log('❌ Database connection failed: ' + error.message, 'error');
+                } else {
+                    log('✅ Database connection successful', 'success');
+                }
+            } catch (err) {
+                log('❌ Database connection exception: ' + err.message, 'error');
+            }
+        }
+
+        async function testUserAuth() {
+            log('🔍 Testing user authentication...');
+            try {
+                const { data: { user }, error } = await supabase.auth.getUser();
+                if (error) {
+                    log('❌ Auth error: ' + error.message, 'error');
+                } else if (!user) {
+                    log('⚠️ No authenticated user - please login in main app', 'warning');
+                } else {
+                    log('✅ User authenticated: ' + user.id, 'success');
+                    log('📧 User email: ' + user.email, 'info');
+                }
+                return user;
+            } catch (err) {
+                log('❌ Auth exception: ' + err.message, 'error');
+                return null;
+            }
+        }
+
+        async function testTableAccess() {
+            log('🔍 Testing table access...');
+            const user = await testUserAuth();
+            if (!user) return;
+
+            const tables = [
+                { name: 'savings_goals', query: { user_id: user.id, is_active: true } },
+                { name: 'transfers', query: { user_id: user.id } },
+                { name: 'achievements', query: { user_id: user.id } },
+                { name: 'credit_cards', query: { user_id: user.id } },
+                { name: 'daily_suggestions', query: { user_id: user.id } }
+            ];
+
+            for (const table of tables) {
+                try {
+                    const { data, error } = await supabase
+                        .from(table.name)
+                        .select('count')
+                        .match(table.query)
+                        .limit(1);
+                    
+                    if (error) {
+                        log(`❌ ${table.name}: ${error.message}`, 'error');
+                    } else {
+                        log(`✅ ${table.name}: accessible`, 'success');
+                    }
+                } catch (err) {
+                    log(`❌ ${table.name}: exception - ${err.message}`, 'error');
+                }
+            }
+        }
+
+        async function testAllFunctions() {
+            log('🔍 Testing all edge functions...');
+            
+            const functions = [
+                { name: 'process-transfer', testData: { amount: 5, transfer_type: 'manual', auto_save_enabled: false } },
+                { name: 'debug-transfer', testData: { amount: 5, transfer_type: 'manual', auto_save_enabled: false } },
+                { name: 'test-transfer', testData: { amount: 5, transfer_type: 'manual' } },
+                { name: 'generate-suggestions', testData: {} },
+                { name: 'generate-personalized-tips', testData: {} }
+            ];
+
+            for (const func of functions) {
+                try {
+                    log(`🧪 Testing function: ${func.name}`);
+                    const startTime = performance.now();
+                    
+                    const { data, error } = await supabase.functions.invoke(func.name, {
+                        body: func.testData
+                    });
+                    
+                    const duration = Math.round(performance.now() - startTime);
+                    
+                    if (error) {
+                        log(`❌ ${func.name}: ${error.message} (${duration}ms)`, 'error');
+                    } else {
+                        const status = data?.success ? 'SUCCESS' : 'RETURNED DATA';
+                        log(`✅ ${func.name}: ${status} (${duration}ms)`, 'success');
+                        if (data?.error) {
+                            log(`⚠️ Function error: ${data.error}`, 'warning');
+                        }
+                    }
+                } catch (err) {
+                    log(`❌ ${func.name}: exception - ${err.message}`, 'error');
+                }
+                
+                // Wait 500ms between function calls
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+        }
+
+        async function testProcessTransfer() {
+            log('🔍 Testing process-transfer function...');
+            
+            const user = await testUserAuth();
+            if (!user) return;
+
+            // Get savings goals
+            const { data: goals } = await supabase
+                .from('savings_goals')
+                .select('id')
+                .eq('user_id', user.id)
+                .eq('is_active', true)
+                .limit(1);
+
+            if (!goals || goals.length === 0) {
+                log('⚠️ No savings goals found - cannot test transfer', 'warning');
+                return;
+            }
+
+            const testCases = [
+                { amount: 10, auto_save_enabled: false, description: 'Whole number, auto-save OFF' },
+                { amount: 12.50, auto_save_enabled: false, description: 'Decimal, auto-save OFF' },
+                { amount: 15.75, auto_save_enabled: true, description: 'Decimal, auto-save ON' }
+            ];
+
+            for (const testCase of testCases) {
+                log(`🧪 Testing: ${testCase.description}`);
+                try {
+                    const { data, error } = await supabase.functions.invoke('process-transfer', {
+                        body: {
+                            amount: testCase.amount,
+                            transfer_type: 'manual',
+                            to_savings_goal_id: goals[0].id,
+                            auto_save_enabled: testCase.auto_save_enabled
+                        }
+                    });
+
+                    if (error) {
+                        log(`❌ ${testCase.description}: ${error.message}`, 'error');
+                    } else if (data?.success) {
+                        log(`✅ ${testCase.description}: SUCCESS (${data.points_earned} points)`, 'success');
+                    } else {
+                        log(`❌ ${testCase.description}: ${data?.error || 'Unknown failure'}`, 'error');
+                    }
+                } catch (err) {
+                    log(`❌ ${testCase.description}: ${err.message}`, 'error');
+                }
+                
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+        }
+
+        async function testDailySuggestions() {
+            log('🔍 Testing daily suggestions...');
+            try {
+                const { data, error } = await supabase.functions.invoke('generate-suggestions');
+                
+                if (error) {
+                    log('❌ Generate suggestions error: ' + error.message, 'error');
+                } else if (data?.success) {
+                    log('✅ Generate suggestions: SUCCESS', 'success');
+                    log(`📊 Generated ${data.suggestions?.length || 0} suggestions`, 'info');
+                } else {
+                    log('❌ Generate suggestions failed: ' + (data?.error || 'Unknown error'), 'error');
+                }
+            } catch (err) {
+                log('❌ Daily suggestions exception: ' + err.message, 'error');
+            }
+        }
+
+        async function testDebugTransfer() {
+            log('🔍 Testing debug-transfer function...');
+            
+            const user = await testUserAuth();
+            if (!user) return;
+
+            const { data: goals } = await supabase
+                .from('savings_goals')
+                .select('id')
+                .eq('user_id', user.id)
+                .eq('is_active', true)
+                .limit(1);
+
+            if (!goals || goals.length === 0) {
+                log('⚠️ No savings goals found', 'warning');
+                return;
+            }
+
+            try {
+                const { data, error } = await supabase.functions.invoke('debug-transfer', {
+                    body: {
+                        amount: 7.25,
+                        transfer_type: 'manual',
+                        to_savings_goal_id: goals[0].id,
+                        auto_save_enabled: false
+                    }
+                });
+
+                if (error) {
+                    log('❌ Debug transfer error: ' + error.message, 'error');
+                } else if (data?.success) {
+                    log('✅ Debug transfer: SUCCESS', 'success');
+                } else {
+                    log('❌ Debug transfer failed: ' + (data?.error || 'Unknown error'), 'error');
+                }
+            } catch (err) {
+                log('❌ Debug transfer exception: ' + err.message, 'error');
+            }
+        }
+
+        async function testDecimalTransfers() {
+            log('🔍 Testing decimal transfer handling...');
+            await testProcessTransfer(); // This already tests decimal cases
+        }
+
+        async function testAutoSaveToggle() {
+            log('🔍 Testing auto-save toggle functionality...');
+            log('💾 Current localStorage setting: ' + localStorage.getItem('autoSaveEnabled'));
+            
+            // Test both states
+            localStorage.setItem('autoSaveEnabled', 'false');
+            log('🔧 Set auto-save to FALSE');
+            
+            localStorage.setItem('autoSaveEnabled', 'true');
+            log('🔧 Set auto-save to TRUE');
+            
+            log('✅ Auto-save toggle test completed - check TransactionHistoryScreen', 'success');
+        }
+
+        async function testTransferHistory() {
+            log('🔍 Testing transfer history...');
+            const user = await testUserAuth();
+            if (!user) return;
+
+            try {
+                const { data, error } = await supabase
+                    .from('transfers')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .order('created_at', { ascending: false })
+                    .limit(5);
+
+                if (error) {
+                    log('❌ Transfer history error: ' + error.message, 'error');
+                } else {
+                    log(`✅ Transfer history: ${data.length} recent transfers found`, 'success');
+                    data.forEach((transfer, index) => {
+                        log(`  ${index + 1}. $${transfer.amount} (${transfer.transfer_type}) - ${transfer.created_at}`, 'info');
+                    });
+                }
+            } catch (err) {
+                log('❌ Transfer history exception: ' + err.message, 'error');
+            }
+        }
+
+        async function runFullDiagnostic() {
+            log('🚀 STARTING FULL DIAGNOSTIC...', 'info');
+            log('=' .repeat(50));
+            
+            await testDatabaseConnection();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testUserAuth();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testTableAccess();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await testAllFunctions();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await testProcessTransfer();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testTransferHistory();
+            
+            log('=' .repeat(50));
+            log('🏁 FULL DIAGNOSTIC COMPLETED', 'success');
+        }
+
+        // Auto-run basic tests on load
+        window.addEventListener('load', () => {
+            log('🎬 Diagnostic tool loaded');
+            log('💡 TIP: Run "Full Diagnostic" to test everything, or individual tests to isolate issues');
+        });
+    </script>
+</body>
+</html>

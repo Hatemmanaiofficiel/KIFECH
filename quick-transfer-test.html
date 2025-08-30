@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quick Transfer Test</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <h1>Quick Transfer Test</h1>
+    <button onclick="testTransfer()">Test Transfer</button>
+    <div id="output" style="white-space: pre-wrap; font-family: monospace; margin-top: 20px;"></div>
+
+    <script>
+        const supabase = window.supabase.createClient(
+            'https://ybptijuvailsfwoeqbqt.supabase.co',
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlicHRpanV2YWlsc2Z3b2VxYnF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM2OTY5ODEsImV4cCI6MjA2OTI3Mjk4MX0.G4BxZBO3dqxMwOCr1kUFAZgoxDBdR9zdp-vehLvfli4'
+        );
+
+        function log(message) {
+            const output = document.getElementById('output');
+            output.textContent += new Date().toISOString() + ' - ' + message + '\n';
+            console.log(message);
+        }
+
+        async function testTransfer() {
+            log('🔍 QUICK TRANSFER TEST STARTING');
+            document.getElementById('output').textContent = '';
+            
+            try {
+                // Step 1: Check authentication
+                log('Step 1: Checking authentication...');
+                const { data: { user }, error: authError } = await supabase.auth.getUser();
+                
+                if (authError) {
+                    log('❌ Auth error: ' + JSON.stringify(authError));
+                    return;
+                }
+                
+                if (!user) {
+                    log('❌ No user found - please login in the main app first');
+                    return;
+                }
+                
+                log('✅ User authenticated: ' + user.id);
+                
+                // Step 2: Get savings goals
+                log('Step 2: Getting savings goals...');
+                const { data: goals, error: goalsError } = await supabase
+                    .from('savings_goals')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .eq('is_active', true);
+                
+                if (goalsError) {
+                    log('❌ Goals error: ' + JSON.stringify(goalsError));
+                    return;
+                }
+                
+                if (!goals || goals.length === 0) {
+                    log('❌ No savings goals found');
+                    return;
+                }
+                
+                log('✅ Found ' + goals.length + ' savings goals');
+                
+                // Step 3: Test the function call
+                log('Step 3: Testing function call...');
+                
+                const transferData = {
+                    amount: 12.50,
+                    transfer_type: 'manual',
+                    to_savings_goal_id: goals[0].id,
+                    auto_save_enabled: false
+                };
+                
+                log('📤 Transfer data: ' + JSON.stringify(transferData, null, 2));
+                
+                const startTime = performance.now();
+                const { data, error } = await supabase.functions.invoke('process-transfer', {
+                    body: transferData
+                });
+                const endTime = performance.now();
+                
+                log('⏱️ Function call took: ' + (endTime - startTime) + 'ms');
+                log('📥 Response data: ' + JSON.stringify(data, null, 2));
+                log('📥 Response error: ' + JSON.stringify(error, null, 2));
+                
+                if (error) {
+                    log('❌ FUNCTION ERROR DETECTED');
+                    log('Error type: ' + typeof error);
+                    log('Error message: ' + error.message);
+                    log('Error details: ' + JSON.stringify(error, null, 2));
+                    return;
+                }
+                
+                if (data?.success) {
+                    log('✅ SUCCESS! Transfer completed');
+                    log('Points earned: ' + data.points_earned);
+                } else {
+                    log('❌ FAILURE - Function returned success=false');
+                    log('Error message: ' + data?.error);
+                }
+                
+            } catch (error) {
+                log('❌ EXCEPTION CAUGHT: ' + error.message);
+                log('Error type: ' + typeof error);
+                log('Error stack: ' + error.stack);
+            }
+            
+            log('🔍 QUICK TRANSFER TEST COMPLETED');
+        }
+        
+        // Auto-run if on same domain as main app
+        if (window.location.hostname === 'localhost') {
+            setTimeout(() => {
+                log('Auto-running test in 2 seconds...');
+                setTimeout(testTransfer, 2000);
+            }, 100);
+        }
+    </script>
+</body>
+</html>
