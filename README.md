@@ -203,5 +203,3 @@ If you encounter issues:
 2. Use the built-in Database Health Check
 3. Review browser console for error messages
 4. Check Supabase dashboard for database issues
-
-**Project URL**: https://lovable.dev/projects/dff43846-f4d5-4c88-ad67-a22a4f2fa66d
